@@ -43,6 +43,11 @@ input[type=number]:focus{outline:2px solid var(--green);border-color:var(--green
 .bar{height:6px;background:#e8edf1;border-radius:99px;overflow:hidden;margin-top:10px}
 .bar i{display:block;height:100%;background:var(--green)}
 .hint{color:var(--muted);font-size:14px;text-align:center;padding:18px 0}
+.share-btn{display:block;width:100%;margin-top:16px;padding:12px;border:0;border-radius:12px;background:var(--green);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.share-btn:active{opacity:.85}
+.share-fallback{width:100%;margin-top:12px;padding:10px;border:1px solid var(--border);border-radius:12px;font:inherit;font-size:13px;background:#fff;color:var(--text);resize:none}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#14181f;color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;z-index:10;max-width:90%;text-align:center}
+.credit{margin-top:10px;font-size:14px;font-weight:600;color:var(--text)}
 footer{color:var(--muted);font-size:12px;text-align:center;margin-top:24px}
 [hidden]{display:none!important}
 </style>
@@ -67,6 +72,8 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:24px}
 
   <section class="card result" id="resultCard">
     <div id="goalOut"></div>
+    <button class="share-btn" id="shareBtn" type="button">Share my result</button>
+    <textarea id="shareFallback" class="share-fallback" readonly rows="6" hidden></textarea>
   </section>
 
   <h2>What covers it</h2>
@@ -74,7 +81,10 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:24px}
   <div id="foodList"></div>
   <p class="hint" id="emptyHint" hidden>Enter your weight above to see the quantities.</p>
 
-  <footer>Protein values are standard averages and vary by brand and variety. Soya, lentils and chickpeas are dry weights. One egg is a large whole egg, about 50 g.</footer>
+  <footer>Protein values are standard averages and vary by brand and variety. Soya, lentils and chickpeas are dry weights. One egg is a large whole egg, about 50 g.
+    <div class="credit">Made with ❤️ by sauravhhh</div>
+  </footer>
+  <div class="toast" id="toast" hidden></div>
 </main>
 <script>
 var ACTIVITIES = [
@@ -106,6 +116,7 @@ function renderActivities() {
 }
 
 function calc() {
+  $('shareFallback').hidden = true;
   var w = parseFloat($('weightInput').value);
   var act = null;
   ACTIVITIES.forEach(function (a) { if (a.id === selected) act = a; });
@@ -132,6 +143,45 @@ function calc() {
 }
 
 $('weightInput').addEventListener('input', calc);
+
+function buildShareText() {
+  var w = parseFloat($('weightInput').value);
+  var act = null;
+  ACTIVITIES.forEach(function (a) { if (a.id === selected) act = a; });
+  if (!w || w <= 0 || !act) return null;
+  var goal = Math.round(w * act.rate);
+  var lines = FOODS.map(function (f) {
+    var qty = f.egg ? Math.ceil(goal / f.per) : Math.ceil(goal / f.per * 100);
+    return f.name + ': ' + (f.egg ? qty + ' eggs' : qty + ' g');
+  });
+  return 'My daily protein goal: ' + goal + ' g/day (' + (Math.round(w * 10) / 10) + ' kg, ' + act.name + ', ' + act.rate.toFixed(1) + ' g/kg).\n' +
+    'One food that covers it: ' + lines.join(', ') + '.\n' +
+    'Protein calculator: https://sauravhhh.github.io/Protein/';
+}
+function showToast(msg) {
+  var t = $('toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(t._timer);
+  t._timer = setTimeout(function () { t.hidden = true; }, 2200);
+}
+$('shareBtn').addEventListener('click', function () {
+  var text = buildShareText();
+  if (!text) { showToast('Enter your weight first'); return; }
+  if (navigator.share) {
+    navigator.share({ title: 'My daily protein goal', text: text }).catch(function () {});
+  } else if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { showToast('Copied to clipboard'); }, function () {
+      var fb = $('shareFallback');
+      fb.value = text;
+      fb.hidden = false;
+      fb.focus(); fb.select();
+      showToast('Copy the text below');
+    });
+  } else {
+    showToast('Sharing is not supported on this browser');
+  }
+});
 renderActivities();
 calc();
 if ('serviceWorker' in navigator) {
