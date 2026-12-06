@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Protein — Daily Budget Protein Calculator</title>
+<meta name="description" content="Enter your body weight and activity level to get your daily protein goal, and see exactly how much of affordable foods like soya chunks, peanuts, lentils, chickpeas and eggs covers it.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="icon-192.png">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#f4f6f8;--card:#ffffff;--text:#14181f;--muted:#5b6675;--border:#dde3ea;--green:#1b7a43;--green-dim:rgba(27,122,67,.09)}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.55;-webkit-font-smoothing:antialiased}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px 48px}
+header.topbar{max-width:640px;margin:0 auto;padding:18px 16px 10px;display:flex;align-items:center;gap:12px}
+.badge{width:52px;height:52px;border-radius:14px;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;flex:none}
+header h1{font-size:26px;line-height:1.1}
+header p{color:var(--muted);font-size:13px}
+h2{font-size:19px;margin:20px 0 4px}
+.sub{color:var(--muted);font-size:14px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin:12px 0}
+label.lbl{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.input-row{display:flex;align-items:center;gap:10px}
+input[type=number]{flex:1;font:inherit;font-size:20px;font-weight:700;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:#fff;color:var(--text);width:100%}
+input[type=number]:focus{outline:2px solid var(--green);border-color:var(--green)}
+.unit{font-size:15px;color:var(--muted);font-weight:700;flex:none}
+.opt{border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin:8px 0;cursor:pointer;background:#fff}
+.opt.selected{border-color:var(--green);background:var(--green-dim)}
+.opt .opt-name{font-weight:700;font-size:15px}
+.opt .opt-sub{color:var(--muted);font-size:13px}
+.opt .opt-rate{float:right;font-weight:800;color:var(--green);font-size:15px}
+.result{text-align:center;padding:22px 16px}
+.result .goal-num{font-size:52px;font-weight:800;color:var(--green);line-height:1.05}
+.result .goal-unit{font-size:20px;font-weight:700;color:var(--green)}
+.result .formula{color:var(--muted);font-size:14px;margin-top:6px}
+.food{display:flex;align-items:center;gap:14px}
+.food .qty{flex:none;text-align:right;min-width:96px}
+.food .qty b{font-size:26px;color:var(--green);white-space:nowrap}
+.food .qty span{display:block;font-size:12px;color:var(--muted)}
+.food .fname{font-weight:700;font-size:16px}
+.food .fmeta{color:var(--muted);font-size:13px;margin-top:2px}
+.bar{height:6px;background:#e8edf1;border-radius:99px;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;background:var(--green)}
+.hint{color:var(--muted);font-size:14px;text-align:center;padding:18px 0}
+footer{color:var(--muted);font-size:12px;text-align:center;margin-top:24px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="badge">P</div>
+  <div><h1>Protein</h1><p>Daily Budget Protein Calculator</p></div>
+</header>
+<main class="wrap">
+
+  <section class="card">
+    <label class="lbl" for="weightInput">Your body weight</label>
+    <div class="input-row">
+      <input type="number" id="weightInput" min="1" max="300" step="any" value="70" inputmode="decimal">
+      <span class="unit">kg</span>
+    </div>
+    <div style="height:14px"></div>
+    <label class="lbl">Activity level</label>
+    <div id="activityList"></div>
+  </section>
+
+  <section class="card result" id="resultCard">
+    <div id="goalOut"></div>
+  </section>
+
+  <h2>What covers it</h2>
+  <p class="sub">Each card shows how much of that one food alone covers your full day's goal. Mix and match across the day — you don't need it all from one food.</p>
+  <div id="foodList"></div>
+  <p class="hint" id="emptyHint" hidden>Enter your weight above to see the quantities.</p>
+
+  <footer>Protein values are standard averages and vary by brand and variety. Soya, lentils and chickpeas are dry weights. One egg is a large whole egg, about 50 g.</footer>
+</main>
+<script>
+var ACTIVITIES = [
+  { id: 'basic', name: 'Basic Health', rate: 0.8, desc: 'General health, little exercise' },
+  { id: 'active', name: 'Active', rate: 1.2, desc: 'Regular workouts or physical work' },
+  { id: 'muscle', name: 'Muscle Building', rate: 1.6, desc: 'Gaining muscle, heavy training' }
+];
+var FOODS = [
+  { name: 'Dry soya chunks', per: 52, perLabel: '52 g protein / 100 g', note: 'dry weight', maxQty: 500 },
+  { name: 'Peanuts', per: 26, perLabel: '26 g protein / 100 g', note: 'raw, shelled', maxQty: 1000 },
+  { name: 'Uncooked lentils', per: 25, perLabel: '25 g protein / 100 g', note: 'dry masoor / moong dal', maxQty: 1000 },
+  { name: 'Dry chickpeas', per: 20, perLabel: '20 g protein / 100 g', note: 'dry chana', maxQty: 1000 },
+  { name: 'Whole eggs', per: 6, perLabel: '6 g protein / egg', note: 'large egg, about 50 g each', egg: true, maxQty: 40 }
+];
+var selected = 'active';
+function $(id) { return document.getElementById(id); }
+function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+function renderActivities() {
+  $('activityList').innerHTML = ACTIVITIES.map(function (a) {
+    return '<div class="opt' + (selected === a.id ? ' selected' : '') + '" data-act="' + a.id + '">' +
+      '<span class="opt-rate">' + a.rate.toFixed(1) + ' g/kg</span>' +
+      '<div class="opt-name">' + esc(a.name) + '</div>' +
+      '<div class="opt-sub">' + esc(a.desc) + '</div></div>';
+  }).join('');
+  document.querySelectorAll('[data-act]').forEach(function (el) {
+    el.addEventListener('click', function () { selected = el.dataset.act; renderActivities(); calc(); });
+  });
+}
+
+function calc() {
+  var w = parseFloat($('weightInput').value);
+  var act = null;
+  ACTIVITIES.forEach(function (a) { if (a.id === selected) act = a; });
+  if (!w || w <= 0 || !act) {
+    $('goalOut').innerHTML = '<div class="goal-num">—</div><div class="formula">Enter your weight to see your daily goal.</div>';
+    $('foodList').innerHTML = '';
+    $('emptyHint').hidden = false;
+    return;
+  }
+  var goal = Math.round(w * act.rate);
+  $('goalOut').innerHTML = '<div><span class="goal-num">' + goal + '</span> <span class="goal-unit">g / day</span></div>' +
+    '<div class="formula">' + (Math.round(w * 10) / 10) + ' kg &times; ' + act.rate.toFixed(1) + ' g/kg (' + esc(act.name) + ')</div>';
+  $('emptyHint').hidden = true;
+  $('foodList').innerHTML = FOODS.map(function (f) {
+    var qty = f.egg ? Math.ceil(goal / f.per) : Math.ceil(goal / f.per * 100);
+    var qtyText = f.egg ? qty + ' eggs' : qty + ' g';
+    var pct = Math.min(100, Math.round(qty / f.maxQty * 100));
+    return '<div class="card"><div class="food">' +
+      '<div style="flex:1"><div class="fname">' + esc(f.name) + '</div>' +
+      '<div class="fmeta">' + esc(f.perLabel) + ' &middot; ' + esc(f.note) + '</div></div>' +
+      '<div class="qty"><b>' + qtyText + '</b><span>to cover ' + goal + ' g</span></div></div>' +
+      '<div class="bar"><i style="width:' + pct + '%"></i></div></div>';
+  }).join('');
+}
+
+$('weightInput').addEventListener('input', calc);
+renderActivities();
+calc();
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
